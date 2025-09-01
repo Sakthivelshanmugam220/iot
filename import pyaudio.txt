@@ -1,0 +1,52 @@
+import pyaudio
+import numpy as np
+
+# Audio configuration
+CHUNK = 1024          # Number of audio samples per frame
+FORMAT = pyaudio.paInt16  # 16-bit resolution
+CHANNELS = 1          # Mono
+RATE = 44100          # Sampling rate (Hz)
+THRESHOLD = 50        # Noise threshold in dB
+
+def get_rms(block):
+    """Calculate Root Mean Square (RMS) value for audio block."""
+    shorts = np.frombuffer(block, dtype=np.int16)
+    rms = np.sqrt(np.mean(shorts**2))
+    return rms
+
+def rms_to_db(rms):
+    """Convert RMS value to decibels."""
+    if rms == 0:
+        return 0
+    return 20 * np.log10(rms)
+
+# Initialize PyAudio
+p = pyaudio.PyAudio()
+
+# Open audio stream
+stream = p.open(format=FORMAT,
+                channels=CHANNELS,
+                rate=RATE,
+                input=True,
+                frames_per_buffer=CHUNK)
+
+print("Listening for noise...")
+
+try:
+    while True:
+        data = stream.read(CHUNK, exception_on_overflow=False)
+        rms = get_rms(data)
+        db = rms_to_db(rms)
+
+        print(f"Noise Level: {db:.2f} dB")
+
+        if db > THRESHOLD:
+            print("⚠️ Noise Detected!")
+
+except KeyboardInterrupt:
+    print("Stopping...")
+
+# Close stream
+stream.stop_stream()
+stream.close()
+p.terminate()
